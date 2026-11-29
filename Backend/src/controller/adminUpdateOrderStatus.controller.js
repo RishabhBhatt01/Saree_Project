@@ -21,12 +21,22 @@ const adminUpdateOrderStatus = async (req, res) => {
       Delivered: [],
     };
 
-    // Find the existing order
-    const order = await orderModel.findById(orderId);
+    // Read the raw document (lean) so old orders that have no
+    // paymentStatus / paymentMethod field are not given defaults
+    const order = await orderModel.findById(orderId).lean();
 
     // Check whether the order exists
     if (!order) {
       return res.status(404).json({ error: "Order not found" });
+    }
+
+    const isCOD = order.paymentMethod === "COD";
+
+    // Razorpay orders that were never paid (or failed) can't be processed
+    if (!isCOD && ["Unpaid", "Failed"].includes(order.paymentStatus)) {
+      return res.status(400).json({
+        error: `Cannot change status: payment is ${order.paymentStatus}`,
+      });
     }
 
     // Check whether the transition is allowed
@@ -36,15 +46,29 @@ const adminUpdateOrderStatus = async (req, res) => {
       });
     }
 
-    // Update the status
-    order.status = status;
+    const update = { status };
 
-    // Save the updated order
-    await order.save();
+    // COD: cash is collected on delivery, so mark it Paid now
+    if (isCOD && status === "Delivered") {
+      update.paymentStatus = "Paid";
+    }
+
+    // The status filter stops two admins from updating the same order at once
+    const updated = await orderModel.findOneAndUpdate(
+      { _id: orderId, status: order.status },
+      update,
+      { new: true },
+    );
+
+    if (!updated) {
+      return res.status(409).json({
+        error: "Order was changed by someone else. Please refresh.",
+      });
+    }
 
     return res.status(200).json({
       message: "Order status updated successfully",
-      order,
+      order: updated,
     });
   } catch (error) {
     console.log(error);
