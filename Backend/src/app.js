@@ -15,15 +15,21 @@ const adminOrderRoutes = require("../src/routes/adminOrders.routes");
 
 const app = express();
 
+// Behind Render's proxy: needed so rate limiting sees real client IPs
+app.set("trust proxy", 1);
+
 // Middlewares
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CLIENT_URL || "http://localhost:5173",
     credentials: true,
   }),
 );
 app.use(express.json());
 app.use(cookieParser());
+
+// Health check (also handy for waking the server up)
+app.get("/", (req, res) => res.send("Thread Sutra API is running"));
 
 // Routes
 app.use("/api/auth", authRoutes);
