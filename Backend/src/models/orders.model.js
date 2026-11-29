@@ -32,6 +32,11 @@ const orderSchema = new mongoose.Schema(
       enum: ["Pending", "Confirmed", "Delivered", "Shipped"],
       default: "Pending",
     },
+    paymentMethod: {
+      type: String,
+      enum: ["Razorpay", "COD"],
+      default: "Razorpay",
+    },
     paymentStatus: {
       type: String,
       enum: ["Unpaid", "Paid", "Failed"],
