@@ -11,6 +11,8 @@ export default function OrderConfirmation() {
 
   const addr = order.shippingAddress;
   const itemCount = order.items.reduce((n, i) => n + i.quantity, 0);
+  const isCOD = order.paymentMethod === "COD";
+  const amount = Number(order.totalAmount).toLocaleString("en-IN");
 
   return (
     <div className="bg-weave">
@@ -31,7 +33,9 @@ export default function OrderConfirmation() {
         </div>
         <h1 className="font-display text-4xl">Thank you!</h1>
         <p className="mb-6 mt-2 font-body text-sm text-ink/60">
-          Your payment was successful. We'll start preparing your order.
+          {isCOD
+            ? `Order placed. Please keep ₹${amount} ready on delivery.`
+            : "Your payment was successful. We'll start preparing your order."}
         </p>
         <ThreadDivider variant="gold" />
 
@@ -68,11 +72,15 @@ export default function OrderConfirmation() {
           </div>
 
           <div className="flex justify-between border-t border-clay/20 pt-4 font-display text-xl">
-            <span>Total paid</span>
-            <span className="tabular-nums text-clay">
-              ₹{Number(order.totalAmount).toLocaleString("en-IN")}
-            </span>
+            <span>{isCOD ? "Amount to pay" : "Total paid"}</span>
+            <span className="tabular-nums text-clay">₹{amount}</span>
           </div>
+
+          {isCOD && (
+            <p className="font-body text-xs text-ink/50">
+              Payment method: Cash on Delivery
+            </p>
+          )}
 
           {addr && (
             <div className="border-t border-clay/20 pt-4 font-body text-sm text-ink/70">
