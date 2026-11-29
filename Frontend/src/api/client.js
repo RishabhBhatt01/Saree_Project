@@ -71,8 +71,9 @@ export const verifyPayment = (data) =>
 export const cancelPayment = (orderId) =>
   api.post("/api/order/cancel-payment", { orderId });
 
-export const createOrder = (addressId) =>
-  api.post("/api/order/create-order", { addressId });
+// paymentMethod: "COD" or "Razorpay"
+export const createOrder = (addressId, paymentMethod = "Razorpay") =>
+  api.post("/api/order/create-order", { addressId, paymentMethod });
 
 export const getOrders = () => api.get("/api/order/get-order");
 
