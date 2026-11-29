@@ -1,0 +1,54 @@
+[33mcommit 3b7901204ff71a9e41d8bd4b92cb3739f20caf2d[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m
+Author: Rishabh Bhatt <145821236+RishabhBhatt01@users.noreply.github.com>
+Date:   Fri Oct 23 22:36:50 2026 +0530
+
+    Save local changes
+
+ Backend/src/models/saree.model.js        |  27 [32m+[m[31m-[m
+ Backend/src/routes/auth.routes.js        |  32 [32m+[m[31m-[m
+ Backend/src/routes/order.routes.js       |   6 [32m+[m[31m-[m
+ Backend/src/routes/saree.routes.js       |  36 [32m+[m[31m-[m
+ Frontend/src/pages/AdminOrders.jsx       | 136 [32m++++[m[31m---[m
+ Frontend/src/pages/Checkout.jsx          | 441 [32m+++++++++++++[m[31m---------[m
+ Frontend/src/pages/Home.jsx              | 610 [32m+++++++++++++++++++++++++++++[m[31m--[m
+ Frontend/src/pages/Login.jsx             |  50 [32m+[m[31m--[m
+ Frontend/src/pages/OrderConfirmation.jsx | 130 [32m++++[m[31m---[m
+ Frontend/src/pages/OrderHistory.jsx      | 119 [32m+++[m[31m---[m
+ Frontend/src/pages/ProductDetail.jsx     | 179 [32m++++++[m[31m---[m
+ 11 files changed, 1300 insertions(+), 466 deletions(-)
+
+[33mcommit 5bea2cbc9c968b2017caf16e7cebbd9ceebe2290[m
+Author: Rishabh Bhatt <145821236+RishabhBhatt01@users.noreply.github.com>
+Date:   Fri Oct 23 22:34:47 2026 +0530
+
+    Refactor order model: streamline schema definition for better readability and maintainability
+
+ Backend/src/models/orders.model.js | 56 [32m++++++++++++[m[31m--------------------------[m
+ 1 file changed, 18 insertions(+), 38 deletions(-)
+
+[33mcommit 6b394ce0dbcff81c615c0985cecf2f628d30a05f[m
+Author: Rishabh Bhatt <145821236+RishabhBhatt01@users.noreply.github.com>
+Date:   Fri Oct 23 22:31:05 2026 +0530
+
+    Update README with project details and features
+
+ README.md | Bin [31m9242[m -> [32m5181[m bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+
+[33mcommit ad68f0cd2cbefe3dfe5c8c983b28a422603d2e19[m
+Author: Rishabh Bhatt <145821236+RishabhBhatt01@users.noreply.github.com>
+Date:   Fri Oct 23 22:26:57 2026 +0530
+
+    Update README.md: enhance project description and features for clarity
+
+ README.md | Bin [31m1002[m -> [32m9242[m bytes
+ 1 file changed, 0 insertions(+), 0 deletions(-)
+
+[33mcommit 7c854e5dceff8d9f07d396bc6f8a8cf9d1453dcd[m
+Author: Rishabh Bhatt <145821236+RishabhBhatt01@users.noreply.github.com>
+Date:   Fri Oct 23 22:23:45 2026 +0530
+
+    Refactor AdminOrderDetail: enhance layout with PageHeader and StatusBadge components; improve code readability and styling for order details
+
+ Frontend/src/pages/AdminOrderDetail.jsx | 203 [32m++++++++++++++++[m[31m----------------[m
+ 1 file changed, 99 insertions(+), 104 deletions(-)
