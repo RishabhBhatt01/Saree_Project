@@ -12,6 +12,10 @@ import {
 import PageHeader from "../components/PageHeader";
 import { inputClass, primaryBtn } from "../components/AuthLayout";
 
+// Switch: set to true when online payment (Razorpay) is ready to go live.
+// The backend also needs ONLINE_PAYMENTS=on in its .env.
+const ONLINE_PAYMENTS_ENABLED = false;
+
 const emptyAddress = {
   fullName: "",
   phone: "",
@@ -44,6 +48,9 @@ export default function Checkout() {
   const [savingAddress, setSavingAddress] = useState(false);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [error, setError] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState(
+    ONLINE_PAYMENTS_ENABLED ? "Razorpay" : "COD"
+  );
 
   const total = items.reduce(
     (sum, item) => sum + (item.sareeId?.price || 0) * item.quantity,
@@ -89,6 +96,25 @@ export default function Checkout() {
     }
   };
 
+  // ---------- Cash on Delivery ----------
+  const handleCOD = async () => {
+    if (!selectedId) {
+      setError("Please select or add a shipping address.");
+      return;
+    }
+    setError("");
+    setPlacingOrder(true);
+    try {
+      const res = await createOrder(selectedId, "COD");
+      navigate("/order-confirmation", { state: { order: res.data.order } });
+      refreshCart(true);
+    } catch (err) {
+      setError(err.response?.data?.message || "Couldn't place the order.");
+      setPlacingOrder(false);
+    }
+  };
+
+  // ---------- Razorpay (locked until ONLINE_PAYMENTS_ENABLED is true) ----------
   const handlePayment = async () => {
     if (!selectedId) {
       setError("Please select or add a shipping address.");
@@ -106,7 +132,7 @@ export default function Checkout() {
 
     let data;
     try {
-      const res = await createOrder(selectedId);
+      const res = await createOrder(selectedId, "Razorpay");
       data = res.data;
     } catch (err) {
       setError(err.response?.data?.message || "Couldn't start payment.");
@@ -156,6 +182,11 @@ export default function Checkout() {
     rzp.open();
   };
 
+  const handlePlaceOrder = () => {
+    if (paymentMethod === "COD") handleCOD();
+    else handlePayment();
+  };
+
   if (items.length === 0) {
     return (
       <div className="bg-weave px-6 py-20 text-center">
@@ -170,17 +201,19 @@ export default function Checkout() {
     );
   }
 
+  const isCOD = paymentMethod === "COD";
+
   return (
     <div className="bg-weave">
       <div className="mx-auto max-w-5xl px-6 py-12">
         <PageHeader
           eyebrow="Almost there"
           title="Checkout"
-          subtitle="Choose where to send your order, then pay securely."
+          subtitle="Choose where to send your order and how you'd like to pay."
         />
 
         <div className="grid gap-8 lg:grid-cols-3">
-          {/* Address */}
+          {/* Address + payment method */}
           <div className="lg:col-span-2">
             <h2 className="mb-4 font-display text-xl">Shipping address</h2>
 
@@ -307,6 +340,61 @@ export default function Checkout() {
                 </div>
               </form>
             )}
+
+            {/* Payment method */}
+            <h2 className="mb-4 mt-10 font-display text-xl">Payment method</h2>
+            <div className="space-y-3">
+              <label
+                className={`block rounded-2xl border p-4 font-body text-sm transition ${
+                  ONLINE_PAYMENTS_ENABLED
+                    ? `cursor-pointer ${
+                        paymentMethod === "Razorpay"
+                          ? "border-clay bg-clay/5 shadow-sm"
+                          : "border-dashed border-clay/40 bg-ivory hover:border-clay"
+                      }`
+                    : "cursor-not-allowed border-dashed border-clay/20 bg-ivory/60 opacity-60"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="Razorpay"
+                  disabled={!ONLINE_PAYMENTS_ENABLED}
+                  checked={paymentMethod === "Razorpay"}
+                  onChange={() => setPaymentMethod("Razorpay")}
+                  className="mr-2 accent-clay"
+                />
+                <span className="font-medium">
+                  Pay online (UPI, cards, netbanking)
+                </span>
+                {!ONLINE_PAYMENTS_ENABLED && (
+                  <span className="ml-2 rounded-full bg-gold/20 px-2 py-0.5 text-[11px] font-medium text-ink/70">
+                    Coming soon
+                  </span>
+                )}
+              </label>
+
+              <label
+                className={`block cursor-pointer rounded-2xl border p-4 font-body text-sm transition ${
+                  paymentMethod === "COD"
+                    ? "border-clay bg-clay/5 shadow-sm"
+                    : "border-dashed border-clay/40 bg-ivory hover:border-clay"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="COD"
+                  checked={paymentMethod === "COD"}
+                  onChange={() => setPaymentMethod("COD")}
+                  className="mr-2 accent-clay"
+                />
+                <span className="font-medium">Cash on Delivery</span>
+                <span className="ml-5 block text-ink/60">
+                  Pay in cash when your order arrives.
+                </span>
+              </label>
+            </div>
           </div>
 
           {/* Summary */}
@@ -345,16 +433,20 @@ export default function Checkout() {
             )}
 
             <button
-              onClick={handlePayment}
+              onClick={handlePlaceOrder}
               disabled={placingOrder || !selectedId}
               className={`${primaryBtn} mt-5`}
             >
               {placingOrder
                 ? "Processing…"
+                : isCOD
+                ? "Place order (pay on delivery)"
                 : `Pay ₹${total.toLocaleString("en-IN")}`}
             </button>
             <p className="mt-3 text-center font-body text-[11px] text-ink/50">
-              Secure payment by Razorpay
+              {isCOD
+                ? `Keep ₹${total.toLocaleString("en-IN")} ready when your order arrives`
+                : "Secure payment by Razorpay"}
             </p>
           </aside>
         </div>
