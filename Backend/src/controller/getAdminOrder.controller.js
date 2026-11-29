@@ -1,7 +1,13 @@
 const orderModel = require("../models/orders.model");
 
-// Hide abandoned/failed payments; old orders without paymentStatus still show
-const paidFilter = { paymentStatus: { $nin: ["Unpaid", "Failed"] } };
+// Hide abandoned/failed Razorpay payments. COD orders always show.
+// Old orders without paymentStatus still show.
+const paidFilter = {
+  $or: [
+    { paymentStatus: { $nin: ["Unpaid", "Failed"] } },
+    { paymentMethod: "COD" },
+  ],
+};
 
 const getAdminOrderController = async (req, res) => {
   try {
