@@ -2,8 +2,18 @@ const orderModel = require("../models/orders.model");
 const userModel = require("../models/user.model");
 const sareeModel = require("../models/saree.model");
 
-// Only count orders that were actually paid (old orders have no field and still count)
-const countable = { paymentStatus: { $nin: ["Unpaid", "Failed"] } };
+// Orders to LIST and COUNT: paid orders plus every COD order
+// (old orders have no field and still count)
+const countable = {
+  $or: [
+    { paymentStatus: { $nin: ["Unpaid", "Failed"] } },
+    { paymentMethod: "COD" },
+  ],
+};
+
+// Orders that count as REVENUE: paid only. A COD order becomes Paid
+// when the admin marks it Delivered.
+const paidOnly = { paymentStatus: { $nin: ["Unpaid", "Failed"] } };
 
 // Hide deleted sarees (old sarees without the field still count)
 const activeSaree = { isActive: { $ne: false } };
@@ -41,7 +51,7 @@ const adminDashboardController = async (req, res) => {
       orderModel.aggregate([
         {
           $match: {
-            ...countable,
+            ...paidOnly,
             createdAt: { $gte: startOfToday, $lt: startOfTomorrow },
           },
         },
@@ -50,7 +60,7 @@ const adminDashboardController = async (req, res) => {
       orderModel.aggregate([
         {
           $match: {
-            ...countable,
+            ...paidOnly,
             createdAt: { $gte: startOfMonth, $lt: startOfNextMonth },
           },
         },
