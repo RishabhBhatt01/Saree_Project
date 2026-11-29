@@ -5,10 +5,26 @@ const orderModel = require("../models/orders.model");
 const addressModel = require("../models/address.model");
 const razorpay = require("../config/razorpay");
 
-// Mark an unpaid order Failed (only once) and give its stock back
+// Online payment switch: set ONLINE_PAYMENTS=on in .env to enable Razorpay
+const onlinePaymentsOn = () => process.env.ONLINE_PAYMENTS === "on";
+
+// Visible to the customer: paid orders, plus every COD order
+const visibleOrderFilter = {
+  $or: [
+    { paymentStatus: { $nin: ["Unpaid", "Failed"] } },
+    { paymentMethod: "COD" },
+  ],
+};
+
+// Mark an unpaid RAZORPAY order Failed (only once) and give its stock back.
+// COD orders are never touched, so they keep their reserved stock.
 const releaseOrder = async (order) => {
   const failed = await orderModel.findOneAndUpdate(
-    { _id: order._id, paymentStatus: "Unpaid" },
+    {
+      _id: order._id,
+      paymentStatus: "Unpaid",
+      paymentMethod: { $ne: "COD" },
+    },
     { paymentStatus: "Failed" },
     { new: true },
   );
@@ -26,6 +42,9 @@ const orderController = async (req, res) => {
   const reserved = [];
   let order = null;
 
+  const paymentMethod = req.body?.paymentMethod || "Razorpay";
+  const isCOD = paymentMethod === "COD";
+
   const rollbackStock = async () => {
     for (const r of reserved) {
       await sareeModel.updateOne(
@@ -37,6 +56,17 @@ const orderController = async (req, res) => {
 
   try {
     const userId = req.userId;
+
+    if (!["Razorpay", "COD"].includes(paymentMethod)) {
+      return res.status(400).json({ message: "Invalid payment method" });
+    }
+
+    if (!isCOD && !onlinePaymentsOn()) {
+      return res.status(400).json({
+        message:
+          "Online payment is coming soon. Please choose Cash on Delivery.",
+      });
+    }
 
     const cart = await cartModel.findOne({ userId });
     if (!cart || cart.items.length === 0) {
@@ -67,8 +97,12 @@ const orderController = async (req, res) => {
       });
     }
 
-    // Release this user's abandoned checkouts so their stock isn't stuck
-    const stale = await orderModel.find({ userId, paymentStatus: "Unpaid" });
+    // Release this user's abandoned Razorpay checkouts (never COD orders)
+    const stale = await orderModel.find({
+      userId,
+      paymentStatus: "Unpaid",
+      paymentMethod: { $ne: "COD" },
+    });
     for (const o of stale) await releaseOrder(o);
 
     // Reserve stock atomically, one saree at a time
@@ -106,6 +140,7 @@ const orderController = async (req, res) => {
       userId,
       items: orderItems,
       totalAmount,
+      paymentMethod,
       shippingAddress: {
         fullName: address.fullName,
         phone: address.phone,
@@ -116,6 +151,21 @@ const orderController = async (req, res) => {
       },
     });
 
+    // ---- Cash on Delivery: order is placed now, no Razorpay call ----
+    if (isCOD) {
+      try {
+        await cartModel.updateOne({ userId }, { $set: { items: [] } });
+      } catch (e) {
+        // The order already exists, so don't fail it over the cart
+        console.log(e);
+      }
+      return res.status(201).json({
+        message: "Order placed. Pay on delivery.",
+        order,
+      });
+    }
+
+    // ---- Razorpay ----
     const rzpOrder = await razorpay.orders.create({
       amount: Math.round(totalAmount * 100), // paise
       currency: "INR",
@@ -142,7 +192,11 @@ const orderController = async (req, res) => {
     } catch (e) {
       console.log(e);
     }
-    res.status(400).json({ message: "Couldn't start payment. Try again." });
+    res.status(400).json({
+      message: isCOD
+        ? "Couldn't place the order. Try again."
+        : "Couldn't start payment. Try again.",
+    });
   }
 };
 
@@ -220,7 +274,7 @@ const getOrderController = async (req, res) => {
   try {
     const userId = req.userId;
     const orders = await orderModel
-      .find({ userId, paymentStatus: { $nin: ["Unpaid", "Failed"] } })
+      .find({ userId, ...visibleOrderFilter })
       .sort({ createdAt: -1 });
     res.status(200).json({ message: "order fetched successfully", orders });
   } catch (error) {
@@ -234,7 +288,11 @@ const getOneOrderController = async (req, res) => {
     const userId = req.userId;
     const orderId = req.params.orderId;
 
-    const order = await orderModel.findOne({ userId, _id: orderId });
+    const order = await orderModel.findOne({
+      userId,
+      _id: orderId,
+      ...visibleOrderFilter,
+    });
     if (!order) {
       return res.status(400).json({ error: "can't find order" });
     }
