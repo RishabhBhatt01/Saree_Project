@@ -1,9 +1,9 @@
 import axios from "axios";
 
-// Backend base URL. The auth cookie is httpOnly, so we rely on
-// `withCredentials: true` to send/receive it automatically —
-// nothing in the frontend ever reads the token directly.
-export const API_BASE_URL = "http://localhost:3000";
+// In production the frontend calls its own domain and Vercel forwards
+// /api/* to the backend (see vercel.json), so the login cookie stays
+// same-site. In development it talks to the local backend directly.
+export const API_BASE_URL = import.meta.env.PROD ? "" : "http://localhost:3000";
 
 const api = axios.create({
   baseURL: API_BASE_URL,
