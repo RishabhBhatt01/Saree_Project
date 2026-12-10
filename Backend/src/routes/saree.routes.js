@@ -13,11 +13,17 @@ const {
 
 const router = express.Router();
 
+// sareeImg = cover (1 file), images = extra photos (up to 5 files)
+const sareeUploads = upload.fields([
+  { name: "sareeImg", maxCount: 1 },
+  { name: "images", maxCount: 5 },
+]);
+
 router.post(
   "/create-sarees",
   authMiddleware,
   adminMiddleware,
-  upload.single("sareeImg"),
+  sareeUploads,
   sareeController
 );
 
@@ -25,7 +31,7 @@ router.put(
   "/update-saree/:id",
   authMiddleware,
   adminMiddleware,
-  upload.single("sareeImg"),
+  sareeUploads,
   updateSaree
 );
 
