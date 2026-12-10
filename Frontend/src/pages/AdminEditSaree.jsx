@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { getOneSaree, updateSaree } from "../api/client";
 import PageHeader from "../components/PageHeader";
 import { inputClass, primaryBtn } from "../components/AuthLayout";
 
 const labelClass = "mb-1.5 block font-body text-sm";
+const fileClass =
+  "w-full font-body text-sm file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-clay file:px-4 file:py-2 file:text-sm file:text-ivory hover:file:bg-clay/90";
+const MAX_EXTRA = 5;
 
 export default function AdminEditSaree() {
   const { id } = useParams();
@@ -12,9 +15,21 @@ export default function AdminEditSaree() {
 
   const [form, setForm] = useState(null);
   const [currentImg, setCurrentImg] = useState("");
-  const [file, setFile] = useState(null);
+  const [file, setFile] = useState(null); // new cover (optional)
+  const [existing, setExisting] = useState([]); // saved extra image URLs
+  const [removed, setRemoved] = useState([]); // URLs marked for removal
+  const [newFiles, setNewFiles] = useState([]); // new extra uploads
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const newPreviews = useMemo(
+    () => newFiles.map((f) => URL.createObjectURL(f)),
+    [newFiles]
+  );
+  useEffect(
+    () => () => newPreviews.forEach((u) => URL.revokeObjectURL(u)),
+    [newPreviews]
+  );
 
   useEffect(() => {
     getOneSaree(id)
@@ -29,6 +44,7 @@ export default function AdminEditSaree() {
           description: s.description ?? "",
         });
         setCurrentImg(s.sareeImg || "");
+        setExisting(s.images || []);
       })
       .catch(() => setError("Couldn't load this saree."));
   }, [id]);
@@ -37,13 +53,46 @@ export default function AdminEditSaree() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const keptCount = existing.length - removed.length;
+  const room = MAX_EXTRA - keptCount - newFiles.length;
+
+  const toggleRemove = (url) => {
+    setRemoved((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  const handleNewFiles = (e) => {
+    const picked = Array.from(e.target.files);
+    e.target.value = "";
+    if (picked.length > room) {
+      setError(
+        `Only ${Math.max(room, 0)} more photo(s) fit. Remove some first.`
+      );
+    } else {
+      setError("");
+    }
+    setNewFiles([...newFiles, ...picked.slice(0, Math.max(room, 0))]);
+  };
+
+  const removeNew = (index) => {
+    setNewFiles(newFiles.filter((_, i) => i !== index));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
+    if (keptCount + newFiles.length > MAX_EXTRA) {
+      setError(`You can keep at most ${MAX_EXTRA} extra photos.`);
+      return;
+    }
+
     const formData = new FormData();
     Object.entries(form).forEach(([key, value]) => formData.append(key, value));
     if (file) formData.append("sareeImg", file);
+    formData.append("removeImages", JSON.stringify(removed));
+    newFiles.forEach((f) => formData.append("images", f));
 
     setSubmitting(true);
     try {
@@ -156,12 +205,12 @@ export default function AdminEditSaree() {
           </div>
 
           <div>
-            <label className={labelClass}>Image</label>
+            <label className={labelClass}>Cover image</label>
             {currentImg && (
               <div className="mb-3 h-28 w-20 overflow-hidden rounded-t-full border border-clay/30 bg-sand">
                 <img
                   src={currentImg}
-                  alt="Current"
+                  alt="Current cover"
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -169,11 +218,79 @@ export default function AdminEditSaree() {
             <input
               type="file"
               accept="image/*"
-              onChange={(e) => setFile(e.target.files[0])}
-              className="w-full font-body text-sm file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-clay file:px-4 file:py-2 file:text-sm file:text-ivory hover:file:bg-clay/90"
+              onChange={(e) => setFile(e.target.files[0] || null)}
+              className={fileClass}
             />
             <p className="mt-1 font-body text-xs text-ink/50">
-              Leave empty to keep the current image.
+              Leave empty to keep the current cover.
+            </p>
+          </div>
+
+          <div>
+            <label className={labelClass}>
+              More photos ({keptCount + newFiles.length}/{MAX_EXTRA})
+            </label>
+
+            {(existing.length > 0 || newPreviews.length > 0) && (
+              <div className="mb-3 flex flex-wrap gap-3">
+                {existing.map((url) => {
+                  const isRemoved = removed.includes(url);
+                  return (
+                    <div key={url} className="relative">
+                      <div
+                        className={`h-24 w-20 overflow-hidden rounded-xl border border-clay/30 bg-sand ${
+                          isRemoved ? "opacity-30" : ""
+                        }`}
+                      >
+                        <img
+                          src={url}
+                          alt="Saved"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleRemove(url)}
+                        className="mt-1 block w-full text-center font-body text-xs text-oxblood underline"
+                      >
+                        {isRemoved ? "Undo" : "Remove"}
+                      </button>
+                    </div>
+                  );
+                })}
+
+                {newPreviews.map((src, i) => (
+                  <div key={src} className="relative">
+                    <div className="h-24 w-20 overflow-hidden rounded-xl border border-dashed border-teal bg-sand">
+                      <img
+                        src={src}
+                        alt={`New ${i + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeNew(i)}
+                      className="mt-1 block w-full text-center font-body text-xs text-oxblood underline"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={room <= 0}
+              onChange={handleNewFiles}
+              className={`${fileClass} disabled:opacity-50`}
+            />
+            <p className="mt-1 font-body text-xs text-ink/50">
+              Hold Ctrl (or Cmd) to pick several at once. New photos have a
+              teal border.
             </p>
           </div>
 
