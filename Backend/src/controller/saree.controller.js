@@ -13,15 +13,48 @@ const SORTS = {
   "price-desc": { price: -1, _id: -1 },
 };
 
-const sareeController = async (req, res) => {
-  try {
-    const { name, price, fabric, category, description, stock } = req.body;
-    const file = req.file.path;
+const MAX_EXTRA_IMAGES = 5;
 
-    const result = await cloudinary.uploader.upload(file, {
+// Upload one multer file to Cloudinary, then delete the temp file
+const uploadToCloud = async (file) => {
+  try {
+    const result = await cloudinary.uploader.upload(file.path, {
       resource_type: "image",
       folder: "saree",
     });
+    return result.secure_url;
+  } finally {
+    fs.unlink(file.path, () => {});
+  }
+};
+
+// removeImages can arrive as a JSON string, a single string, or repeated fields
+const parseList = (value) => {
+  if (!value) return [];
+  if (Array.isArray(value)) return value.map(String);
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String) : [String(parsed)];
+  } catch {
+    return [String(value)];
+  }
+};
+
+const sareeController = async (req, res) => {
+  try {
+    const { name, price, fabric, category, description, stock } = req.body;
+    const cover = req.files?.sareeImg?.[0];
+    const extras = req.files?.images || [];
+
+    if (!cover) {
+      return res.status(400).json({ message: "Cover image is required" });
+    }
+
+    const sareeImg = await uploadToCloud(cover);
+    const images = [];
+    for (const f of extras.slice(0, MAX_EXTRA_IMAGES)) {
+      images.push(await uploadToCloud(f));
+    }
 
     const saree = await sareeModel.create({
       name,
@@ -30,7 +63,8 @@ const sareeController = async (req, res) => {
       category,
       description,
       stock,
-      sareeImg: result.secure_url,
+      sareeImg,
+      images,
     });
     res.status(201).json({ message: "Saree stored Successfully", saree });
   } catch (error) {
@@ -138,15 +172,34 @@ const updateSaree = async (req, res) => {
       update.stock = s;
     }
 
-    // Image is optional: only replace it if a new file was sent
-    if (req.file) {
-      const result = await cloudinary.uploader.upload(req.file.path, {
-        resource_type: "image",
-        folder: "saree",
-      });
-      update.sareeImg = result.secure_url;
-      fs.unlink(req.file.path, () => {});
+    const existing = await sareeModel.findOne({
+      _id: req.params.id,
+      ...visible,
+    });
+    if (!existing) return res.status(404).json({ error: "Saree not found" });
+
+    // Cover image is optional: only replace it if a new file was sent
+    const cover = req.files?.sareeImg?.[0];
+    if (cover) {
+      update.sareeImg = await uploadToCloud(cover);
     }
+
+    // Extra images: remove the ones listed, then add the new uploads
+    const toRemove = parseList(req.body.removeImages);
+    let images = (existing.images || []).filter((u) => !toRemove.includes(u));
+
+    const newFiles = req.files?.images || [];
+    const room = MAX_EXTRA_IMAGES - images.length;
+    if (newFiles.length > room) {
+      newFiles.forEach((f) => fs.unlink(f.path, () => {}));
+      return res.status(400).json({
+        error: `You can keep at most ${MAX_EXTRA_IMAGES} extra images (${Math.max(room, 0)} slot(s) left)`,
+      });
+    }
+    for (const f of newFiles) {
+      images.push(await uploadToCloud(f));
+    }
+    update.images = images;
 
     const saree = await sareeModel.findOneAndUpdate(
       { _id: req.params.id, ...visible },
