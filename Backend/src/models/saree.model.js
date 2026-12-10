@@ -3,7 +3,8 @@ const mongoose = require("mongoose");
 const sareeSchema = new mongoose.Schema(
   {
     name: String,
-    sareeImg: String,
+    sareeImg: String, // cover image (shop cards use this)
+    images: { type: [String], default: [] }, // extra photos for the product page
     price: Number,
     stock: Number,
     fabric: String,
