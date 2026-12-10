@@ -23,10 +23,12 @@ export default function ProductDetail() {
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const isAdminUser = user?.role === "admin";
 
   useEffect(() => {
+    setActiveIndex(0);
     getOneSaree(id)
       .then((res) => setSaree(res.data.saree))
       .catch(() => setError("Couldn't load this saree."))
@@ -78,6 +80,16 @@ export default function ProductDetail() {
   const outOfStock = Number(saree.stock) <= 0;
   const lowStock = !outOfStock && Number(saree.stock) <= 5;
 
+  // Cover first, then extra photos (old sarees just have the cover)
+  const gallery = [...new Set([saree.sareeImg, ...(saree.images || [])])].filter(
+    Boolean
+  );
+  const safeIndex = Math.min(activeIndex, Math.max(gallery.length - 1, 0));
+  const mainImage = gallery[safeIndex];
+
+  const go = (step) =>
+    setActiveIndex((safeIndex + step + gallery.length) % gallery.length);
+
   return (
     <div className="bg-weave">
       <div className="max-w-6xl mx-auto px-6 pt-8">
@@ -90,24 +102,71 @@ export default function ProductDetail() {
       </div>
 
       <div className="max-w-6xl mx-auto px-6 py-10 grid md:grid-cols-2 gap-12 items-start">
-        {/* Image in arch frame */}
-        <div className="relative mx-auto w-full max-w-md">
-          <div className="absolute -left-4 -top-4 h-full w-full rounded-t-full bg-turmeric/25" />
-          <div className="relative rounded-t-full border border-dashed border-clay/60 bg-ivory p-3 shadow-lg">
-            <div className="aspect-[3/4] overflow-hidden rounded-t-full bg-sand">
-              {saree.sareeImg ? (
-                <img
-                  src={saree.sareeImg}
-                  alt={saree.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-ink/30 font-body text-sm">
-                  No image
-                </div>
-              )}
+        {/* Gallery */}
+        <div className="mx-auto w-full max-w-md">
+          <div className="relative">
+            <div className="absolute -left-4 -top-4 h-full w-full rounded-t-full bg-turmeric/25" />
+            <div className="relative rounded-t-full border border-dashed border-clay/60 bg-ivory p-3 shadow-lg">
+              <div className="relative aspect-[3/4] overflow-hidden rounded-t-full bg-sand">
+                {mainImage ? (
+                  <img
+                    src={mainImage}
+                    alt={saree.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-ink/30 font-body text-sm">
+                    No image
+                  </div>
+                )}
+
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => go(-1)}
+                      aria-label="Previous photo"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-ivory/85 text-ink shadow hover:bg-ivory"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => go(1)}
+                      aria-label="Next photo"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full bg-ivory/85 text-ink shadow hover:bg-ivory"
+                    >
+                      ›
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
+
+          {gallery.length > 1 && (
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              {gallery.map((src, i) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setActiveIndex(i)}
+                  aria-label={`Show photo ${i + 1}`}
+                  className={`h-20 w-16 overflow-hidden rounded-xl border bg-sand transition ${
+                    i === safeIndex
+                      ? "border-clay ring-2 ring-clay/40"
+                      : "border-clay/30 opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={src}
+                    alt={`${saree.name} ${i + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Details */}
