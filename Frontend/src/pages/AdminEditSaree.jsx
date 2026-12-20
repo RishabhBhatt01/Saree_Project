@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { getOneSaree, updateSaree } from "../api/client";
 import PageHeader from "../components/PageHeader";
 import { inputClass, primaryBtn } from "../components/AuthLayout";
+import { MAIN_CATEGORIES } from "../utils/categories";
 
 const labelClass = "mb-1.5 block font-body text-sm";
 const fileClass =
@@ -40,13 +41,14 @@ export default function AdminEditSaree() {
           price: s.price ?? "",
           stock: s.stock ?? "",
           fabric: s.fabric ?? "",
+          mainCategory: s.mainCategory ?? "",
           category: s.category ?? "",
           description: s.description ?? "",
         });
         setCurrentImg(s.sareeImg || "");
         setExisting(s.images || []);
       })
-      .catch(() => setError("Couldn't load this saree."));
+      .catch(() => setError("Couldn't load this product."));
   }, [id]);
 
   const handleChange = (e) => {
@@ -102,7 +104,7 @@ export default function AdminEditSaree() {
       setError(
         err.response?.data?.error ||
           err.response?.data?.message ||
-          "Couldn't update saree."
+          "Couldn't update the product."
       );
     } finally {
       setSubmitting(false);
@@ -122,7 +124,7 @@ export default function AdminEditSaree() {
       <div className="mx-auto max-w-xl px-6 py-12">
         <PageHeader
           eyebrow="Admin only"
-          title="Edit saree"
+          title="Edit product"
           subtitle="Changes appear in the shop immediately."
         />
 
@@ -169,23 +171,43 @@ export default function AdminEditSaree() {
             </div>
           </div>
 
+          <div>
+            <label className={labelClass}>Main category</label>
+            <select
+              name="mainCategory"
+              required
+              value={form.mainCategory}
+              onChange={handleChange}
+              className={inputClass}
+            >
+              <option value="" disabled>
+                Choose one…
+              </option>
+              {MAIN_CATEGORIES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Fabric</label>
+              <label className={labelClass}>Sub-category</label>
               <input
-                name="fabric"
+                name="category"
                 required
-                value={form.fabric}
+                value={form.category}
                 onChange={handleChange}
                 className={inputClass}
               />
             </div>
             <div>
-              <label className={labelClass}>Category</label>
+              <label className={labelClass}>Fabric</label>
               <input
-                name="category"
-                required
-                value={form.category}
+                name="fabric"
+                required={form.mainCategory !== "Handicrafts"}
+                value={form.fabric}
                 onChange={handleChange}
                 className={inputClass}
               />
