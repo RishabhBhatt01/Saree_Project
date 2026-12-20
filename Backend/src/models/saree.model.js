@@ -1,5 +1,16 @@
 const mongoose = require("mongoose");
 
+const MAIN_CATEGORIES = [
+  "Sarees",
+  "Suit Dupatta",
+  "Kurti",
+  "Handicrafts",
+  "Kurta Pajama",
+  "Sherwani",
+  "Lehenga",
+  "Fabrics",
+];
+
 const sareeSchema = new mongoose.Schema(
   {
     name: String,
@@ -8,7 +19,8 @@ const sareeSchema = new mongoose.Schema(
     price: Number,
     stock: Number,
     fabric: String,
-    category: String,
+    mainCategory: { type: String, enum: MAIN_CATEGORIES }, // old products have none
+    category: String, // sub-category
     description: String,
     isActive: { type: Boolean, default: true },
   },
@@ -18,3 +30,4 @@ const sareeSchema = new mongoose.Schema(
 sareeSchema.index({ stock: 1 });
 const Saree = mongoose.model("saree", sareeSchema);
 module.exports = Saree;
+module.exports.MAIN_CATEGORIES = MAIN_CATEGORIES;
