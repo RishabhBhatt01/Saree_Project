@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { createSaree } from "../api/client";
 import PageHeader from "../components/PageHeader";
 import { inputClass, primaryBtn } from "../components/AuthLayout";
+import { MAIN_CATEGORIES } from "../utils/categories";
 
 const labelClass = "mb-1.5 block font-body text-sm";
 const fileClass =
@@ -15,6 +16,7 @@ const emptyForm = {
   price: "",
   stock: "",
   fabric: "",
+  mainCategory: "",
   category: "",
   description: "",
 };
@@ -96,9 +98,9 @@ export default function AdminAddSaree() {
       setCover(null);
       setExtras([]);
       formEl.reset();
-      setCreatedName(savedName || "Your saree");
+      setCreatedName(savedName || "Your product");
     } catch (err) {
-      setError(err.response?.data?.message || "Couldn't add saree.");
+      setError(err.response?.data?.message || "Couldn't add the product.");
     } finally {
       setSubmitting(false);
     }
@@ -109,7 +111,7 @@ export default function AdminAddSaree() {
       <div className="mx-auto max-w-xl px-6 py-12">
         <PageHeader
           eyebrow="Admin only"
-          title="Add a saree"
+          title="Add a product"
           subtitle="This listing appears in the shop immediately."
         />
 
@@ -156,26 +158,46 @@ export default function AdminAddSaree() {
             </div>
           </div>
 
+          <div>
+            <label className={labelClass}>Main category</label>
+            <select
+              name="mainCategory"
+              required
+              value={form.mainCategory}
+              onChange={handleChange}
+              className={inputClass}
+            >
+              <option value="" disabled>
+                Choose one…
+              </option>
+              {MAIN_CATEGORIES.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Fabric</label>
-              <input
-                name="fabric"
-                required
-                value={form.fabric}
-                onChange={handleChange}
-                placeholder="Silk, Cotton…"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className={labelClass}>Category</label>
+              <label className={labelClass}>Sub-category</label>
               <input
                 name="category"
                 required
                 value={form.category}
                 onChange={handleChange}
-                placeholder="Wedding, Casual…"
+                placeholder="Jacquard, Kora Silk…"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Fabric</label>
+              <input
+                name="fabric"
+                required={form.mainCategory !== "Handicrafts"}
+                value={form.fabric}
+                onChange={handleChange}
+                placeholder="Silk, Cotton…"
                 className={inputClass}
               />
             </div>
@@ -260,7 +282,7 @@ export default function AdminAddSaree() {
           {error && <p className="font-body text-sm text-oxblood">{error}</p>}
 
           <button type="submit" disabled={submitting} className={primaryBtn}>
-            {submitting ? "Adding…" : "Add saree"}
+            {submitting ? "Adding…" : "Add product"}
           </button>
         </form>
       </div>
@@ -275,7 +297,7 @@ export default function AdminAddSaree() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-teal text-2xl text-ivory">
               ✓
             </div>
-            <h2 className="font-display text-2xl">Saree added</h2>
+            <h2 className="font-display text-2xl">Product added</h2>
             <p className="mt-2 font-body text-sm text-ink/70">
               <span className="font-medium text-clay">{createdName}</span> is
               now live in the shop.
@@ -297,7 +319,7 @@ export default function AdminAddSaree() {
                 onClick={() => setCreatedName("")}
                 className="font-body text-sm text-clay underline"
               >
-                Add another saree
+                Add another product
               </button>
             </div>
           </div>
