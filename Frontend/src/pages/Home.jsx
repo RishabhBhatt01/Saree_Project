@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { getSarees } from "../api/client";
 import ProductCard from "../components/ProductCard";
 import ThreadDivider from "../components/ThreadDivider";
+import { countLabel } from "../utils/categories";
 
 const trust = [
   {
@@ -11,12 +12,12 @@ const trust = [
     icon: <path d="M4 6h16M4 12h16M4 18h16M8 4v16M16 4v16" />,
   },
   {
-    title: "Secure payment",
-    text: "Paid safely through Razorpay",
+    title: "Cash on delivery",
+    text: "Pay when your order arrives",
     icon: (
       <>
-        <rect x="4" y="11" width="16" height="9" rx="2" />
-        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        <rect x="3" y="7" width="18" height="11" rx="2" />
+        <circle cx="12" cy="12.5" r="2.5" />
       </>
     ),
   },
@@ -116,6 +117,7 @@ function Reveal({ children, className = "", delay = 0 }) {
 export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Number(searchParams.get("page")) || 1;
+  const main = searchParams.get("main") || "";
   const fabric = searchParams.get("fabric") || "";
   const category = searchParams.get("category") || "";
   const q = searchParams.get("q") || "";
@@ -123,7 +125,8 @@ export default function Home() {
 
   const [sarees, setSarees] = useState([]);
   const [fabrics, setFabrics] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [mainCategories, setMainCategories] = useState([]);
+  const [categories, setCategories] = useState([]); // sub-categories
   const [meta, setMeta] = useState({ totalPages: 1, totalSarees: 0 });
   const [hero, setHero] = useState(null);
   const [spotlight, setSpotlight] = useState([]);
@@ -135,6 +138,7 @@ export default function Home() {
     setError("");
     getSarees({
       page,
+      ...(main && { main }),
       ...(fabric && { fabric }),
       ...(category && { category }),
       ...(q && { q }),
@@ -145,31 +149,33 @@ export default function Home() {
         const list = d.saree || [];
         setSarees(list);
         setFabrics(d.fabrics || []);
+        setMainCategories(d.mainCategories || []);
         setCategories(d.categories || []);
         setMeta({ totalPages: d.totalPages || 1, totalSarees: d.totalSarees || 0 });
-        // hero saree and spotlight arches are set once, from the first load
+        // hero image and spotlight arches are set once, from the first load
         setHero((prev) => prev || list.find((s) => s.sareeImg) || null);
         setSpotlight((prev) =>
           prev.length ? prev : list.filter((s) => s.sareeImg).slice(0, 3)
         );
       })
-      .catch(() => setError("Couldn't load sarees. Is the backend running?"))
+      .catch(() => setError("Couldn't load products. Is the backend running?"))
       .finally(() => setLoading(false));
-  }, [page, fabric, category, q, sort]);
+  }, [page, main, fabric, category, q, sort]);
 
-  // A search or occasion pick jumps to the results
+  // A search or category pick jumps to the results
   useEffect(() => {
-    if (q || category) {
+    if (q || main || category) {
       document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [q, category]);
+  }, [q, main, category]);
 
   const scrollToShop = () =>
     document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" });
 
   const buildParams = (overrides) => {
-    const next = { fabric, category, q, sort, page, ...overrides };
+    const next = { main, fabric, category, q, sort, page, ...overrides };
     const out = {};
+    if (next.main) out.main = next.main;
     if (next.fabric) out.fabric = next.fabric;
     if (next.category) out.category = next.category;
     if (next.q) out.q = next.q;
@@ -183,15 +189,28 @@ export default function Home() {
     scrollToShop();
   };
   const pickFabric = (f) => setSearchParams(buildParams({ fabric: f, page: 1 }));
+  // Changing the main category resets the filters that belong to the old one
+  const pickMain = (m) =>
+    setSearchParams(
+      buildParams({
+        main: m === main ? "" : m,
+        category: "",
+        fabric: "",
+        page: 1,
+      })
+    );
   const pickCategory = (c) =>
-    setSearchParams(buildParams({ category: c === category ? "" : c, page: 1 }));
+    setSearchParams(buildParams({ category: c, page: 1 }));
   const pickSort = (s) => setSearchParams(buildParams({ sort: s, page: 1 }));
   const clearAll = () => setSearchParams({ page: 1 });
 
   const pageBtn =
     "min-w-[2.5rem] rounded-full border px-3 py-2 font-body text-sm transition disabled:opacity-30";
+  const chip =
+    "rounded-full border px-4 py-1.5 font-body text-xs transition-colors";
+  const chipOff = "border-clay/40 text-ink/70 hover:border-clay";
 
-  const filtering = Boolean(q || fabric || category);
+  const filtering = Boolean(q || main || fabric || category);
 
   return (
     <div className="bg-weave">
@@ -218,7 +237,7 @@ export default function Home() {
             className="ts-up mt-5 max-w-md font-body text-ink/60"
             style={{ animationDelay: "240ms" }}
           >
-            A curated edit of fabrics and weaves, where each saree carries the
+            A curated edit of fabrics and weaves, where each piece carries the
             patience of the loom it came from.
           </p>
 
@@ -247,10 +266,10 @@ export default function Home() {
               </span>
             </a>
             <a
-              href="#occasions"
+              href="#categories"
               className="font-body text-sm text-clay underline underline-offset-4 hover:text-oxblood"
             >
-              Shop by occasion
+              Shop by category
             </a>
           </div>
         </div>
@@ -317,7 +336,7 @@ export default function Home() {
               Handcrafted, <span className="italic text-gold">thread by thread.</span>
             </h2>
             <p className="mt-4 max-w-md font-body text-sm text-ivory/80">
-              Every saree here is chosen by one seller for how it feels, drapes
+              Every piece here is chosen by one seller for how it feels, drapes
               and ages. No warehouse shelves, just a small, personal edit.
             </p>
             <a
@@ -350,7 +369,7 @@ export default function Home() {
       <section id="shop" className="mx-auto max-w-6xl scroll-mt-28 px-6 py-14">
         <Reveal className="mb-8 text-center">
           <h2 className="font-display text-3xl">
-            {q ? "Search results" : category ? category : "Curated collection"}
+            {q ? "Search results" : category || main || "Curated collection"}
           </h2>
 
           {/* Sort tabs */}
@@ -359,10 +378,8 @@ export default function Home() {
               <button
                 key={s.key}
                 onClick={() => pickSort(s.key)}
-                className={`rounded-full border px-4 py-1.5 font-body text-xs transition-colors ${
-                  sort === s.key
-                    ? "border-teal bg-teal text-ivory"
-                    : "border-clay/40 text-ink/70 hover:border-clay"
+                className={`${chip} ${
+                  sort === s.key ? "border-teal bg-teal text-ivory" : chipOff
                 }`}
               >
                 {s.label}
@@ -370,26 +387,41 @@ export default function Home() {
             ))}
           </div>
 
+          {/* Sub-category chips, once a main category is picked */}
+          {main && categories.length > 0 && (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {["", ...categories.map((c) => c.name)].map((c) => (
+                <button
+                  key={c || "all"}
+                  onClick={() => pickCategory(c)}
+                  className={`${chip} ${
+                    category === c ? "border-oxblood bg-oxblood text-ivory" : chipOff
+                  }`}
+                >
+                  {c || `All ${main}`}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Fabric chips */}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {["", ...fabrics].map((f) => (
               <button
                 key={f || "all"}
                 onClick={() => pickFabric(f)}
-                className={`rounded-full border px-4 py-1.5 font-body text-xs uppercase tracking-widest transition-colors ${
-                  fabric === f
-                    ? "border-clay bg-clay text-ivory"
-                    : "border-clay/40 text-ink/70 hover:border-clay"
+                className={`${chip} uppercase tracking-widest ${
+                  fabric === f ? "border-clay bg-clay text-ivory" : chipOff
                 }`}
               >
-                {f || "All"}
+                {f || "All fabrics"}
               </button>
             ))}
           </div>
 
           {!loading && !error && meta.totalSarees > 0 && (
             <p className="mt-3 font-body text-xs text-ink/50">
-              {meta.totalSarees} saree{meta.totalSarees !== 1 ? "s" : ""}
+              {countLabel(meta.totalSarees, main)}
               {q && <> for “{q}”</>}
               {filtering && (
                 <>
@@ -407,7 +439,7 @@ export default function Home() {
         </Reveal>
 
         {loading && (
-          <p className="text-center font-body text-sm text-ink/50">Loading sarees…</p>
+          <p className="text-center font-body text-sm text-ink/50">Loading products…</p>
         )}
         {error && (
           <p className="text-center font-body text-sm text-oxblood">{error}</p>
@@ -416,7 +448,7 @@ export default function Home() {
         {!loading && !error && sarees.length === 0 && (
           <div className="mx-auto max-w-sm rounded-2xl border border-dashed border-clay/40 bg-ivory p-8 text-center">
             <p className="font-display text-xl">
-              {filtering ? "No sarees match your search" : "No sarees yet"}
+              {filtering ? "Nothing matches your choice" : "No products yet"}
             </p>
             <p className="mt-2 font-body text-sm text-ink/60">
               {filtering
@@ -494,10 +526,10 @@ export default function Home() {
         )}
       </section>
 
-      {/* Shop by occasion */}
-      {categories.length > 0 && (
+      {/* Shop by category */}
+      {mainCategories.length > 0 && (
         <section
-          id="occasions"
+          id="categories"
           className="relative scroll-mt-28 overflow-hidden bg-linen"
         >
           <ThreadDivider variant="gold" />
@@ -507,20 +539,20 @@ export default function Home() {
           <div className="relative mx-auto max-w-6xl px-6 py-16">
             <Reveal className="mb-12 text-center">
               <p className="font-body text-xs uppercase tracking-[0.3em] text-clay">
-                Find your moment
+                Find your style
               </p>
               <h2 className="mt-2 font-display text-4xl">
-                Shop by <span className="italic text-clay">occasion</span>
+                Shop by <span className="italic text-clay">category</span>
               </h2>
               <p className="mt-3 font-body text-sm text-ink/55">
-                Pick an occasion to see sarees chosen for it.
-                {category && " Tap it again to clear."}
+                Pick a category to see what's in it.
+                {main && " Tap it again to clear."}
               </p>
             </Reveal>
 
             <div className="flex flex-wrap items-start justify-center gap-x-8 gap-y-12">
-              {categories.map((c, i) => {
-                const active = c.name === category;
+              {mainCategories.map((c, i) => {
+                const active = c.name === main;
                 return (
                   <Reveal
                     key={c.name}
@@ -528,7 +560,7 @@ export default function Home() {
                     className={`w-40 sm:w-48 ${i % 2 === 1 ? "md:mt-12" : ""}`}
                   >
                     <button
-                      onClick={() => pickCategory(c.name)}
+                      onClick={() => pickMain(c.name)}
                       aria-pressed={active}
                       className="group relative block w-full text-left"
                     >
@@ -571,9 +603,7 @@ export default function Home() {
                             </span>
                             <span className="mx-auto mt-2 block h-px w-8 bg-gold/80 transition-all duration-300 group-hover:w-14" />
                             <span className="mt-2 block font-body text-[10px] uppercase tracking-widest text-gold">
-                              {active
-                                ? "Showing now"
-                                : `${c.count} saree${c.count !== 1 ? "s" : ""}`}
+                              {active ? "Showing now" : countLabel(c.count, c.name)}
                             </span>
                           </span>
                         </span>
