@@ -1,6 +1,7 @@
 const fs = require("fs");
 const cloudinary = require("../config/cloudinary");
 const sareeModel = require("../models/saree.model");
+const { MAIN_CATEGORIES } = sareeModel;
 
 // Old sarees have no isActive field, so match "not false"
 const visible = { isActive: { $ne: false } };
@@ -42,12 +43,16 @@ const parseList = (value) => {
 
 const sareeController = async (req, res) => {
   try {
-    const { name, price, fabric, category, description, stock } = req.body;
+    const { name, price, fabric, mainCategory, category, description, stock } =
+      req.body;
     const cover = req.files?.sareeImg?.[0];
     const extras = req.files?.images || [];
 
     if (!cover) {
       return res.status(400).json({ message: "Cover image is required" });
+    }
+    if (!MAIN_CATEGORIES.includes(mainCategory)) {
+      return res.status(400).json({ message: "Choose a main category" });
     }
 
     const sareeImg = await uploadToCloud(cover);
@@ -60,6 +65,7 @@ const sareeController = async (req, res) => {
       name,
       price,
       fabric,
+      mainCategory,
       category,
       description,
       stock,
@@ -75,58 +81,74 @@ const sareeController = async (req, res) => {
 
 const PAGE_SIZE = 12;
 
+// One sample image (newest product) and a count for each value of a field
+const groupBy = (field, match) =>
+  sareeModel.aggregate([
+    { $match: { ...match, [field]: { $nin: [null, ""] } } },
+    { $sort: { createdAt: -1 } },
+    {
+      $group: {
+        _id: `$${field}`,
+        image: { $first: "$sareeImg" },
+        count: { $sum: 1 },
+      },
+    },
+    { $sort: { count: -1, _id: 1 } },
+  ]);
+
+const toCard = (row) => ({ name: row._id, image: row.image, count: row.count });
+
 const getSarees = async (req, res) => {
   try {
     const page = Math.max(parseInt(req.query.page) || 1, 1);
-    const filter = { ...visible };
+    const scope = { ...visible };
+    if (req.query.main) scope.mainCategory = String(req.query.main);
+
+    const filter = { ...scope };
     if (req.query.fabric) filter.fabric = String(req.query.fabric);
     if (req.query.category) filter.category = String(req.query.category);
 
-    // Search by name, fabric or category (case-insensitive)
+    // Search by name, fabric or either category (case-insensitive)
     const q = String(req.query.q || "").trim().slice(0, 60);
     if (q) {
       const rx = new RegExp(escapeRegex(q), "i");
-      filter.$or = [{ name: rx }, { fabric: rx }, { category: rx }];
+      filter.$or = [
+        { name: rx },
+        { fabric: rx },
+        { category: rx },
+        { mainCategory: rx },
+      ];
     }
 
     const sort = SORTS[req.query.sort] || SORTS.new;
 
-    const [saree, totalSarees, fabrics, categoryRows] = await Promise.all([
+    const [saree, totalSarees, fabrics, mainRows, subRows] = await Promise.all([
       sareeModel
         .find(filter)
         .sort(sort)
         .skip((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE),
       sareeModel.countDocuments(filter),
-      sareeModel.distinct("fabric", visible),
-      // One sample image per category (newest saree), for the occasion circles
-      sareeModel.aggregate([
-        { $match: { ...visible, category: { $nin: [null, ""] } } },
-        { $sort: { createdAt: -1 } },
-        {
-          $group: {
-            _id: "$category",
-            image: { $first: "$sareeImg" },
-            count: { $sum: 1 },
-          },
-        },
-        { $sort: { count: -1, _id: 1 } },
-        { $limit: 8 },
-      ]),
+      sareeModel.distinct("fabric", scope),
+      groupBy("mainCategory", visible),
+      groupBy("category", scope),
     ]);
 
-    const categories = categoryRows.map((c) => ({
-      name: c._id,
-      image: c.image,
-      count: c.count,
-    }));
+    // Keep main categories in the order of the list, not by count
+    const mainCategories = mainRows
+      .map(toCard)
+      .sort(
+        (a, b) =>
+          MAIN_CATEGORIES.indexOf(a.name) - MAIN_CATEGORIES.indexOf(b.name)
+      );
 
     const totalPages = Math.ceil(totalSarees / PAGE_SIZE);
 
     res.status(200).json({
       saree,
-      fabrics,
-      categories,
+      fabrics: fabrics.filter(Boolean),
+      mainCategories,
+      categories: subRows.map(toCard),
       currentPage: page,
       totalSarees,
       totalPages,
@@ -151,7 +173,8 @@ const getOneSaree = async (req, res) => {
 
 const updateSaree = async (req, res) => {
   try {
-    const { name, price, fabric, category, description, stock } = req.body;
+    const { name, price, fabric, mainCategory, category, description, stock } =
+      req.body;
     const update = {};
 
     if (name !== undefined) update.name = name;
@@ -159,6 +182,11 @@ const updateSaree = async (req, res) => {
     if (category !== undefined) update.category = category;
     if (description !== undefined) update.description = description;
 
+    if (mainCategory !== undefined) {
+      if (!MAIN_CATEGORIES.includes(mainCategory))
+        return res.status(400).json({ error: "Choose a main category" });
+      update.mainCategory = mainCategory;
+    }
     if (price !== undefined) {
       const p = Number(price);
       if (!Number.isFinite(p) || p < 0)
